@@ -237,6 +237,42 @@ class FameGridAutoColorCorrector:
         ).clamp(0.0, 1.0)
 
     @classmethod
+    def _cast_confidence(cls, sample: torch.Tensor) -> float:
+        """Return 0-1 evidence that the image has a meaningful global cast.
+
+        The least-chromatic usable pixels are a safer global reference than an
+        arbitrary warm midtone such as skin or hair. A smooth dead zone keeps
+        already-balanced images close to their input while strong casts still
+        receive the full technical correction.
+        """
+        luminance_weights = sample.new_tensor([0.299, 0.587, 0.114])
+        luminance = (sample * luminance_weights).sum(dim=1)
+        maximum = sample.max(dim=1).values
+        minimum = sample.min(dim=1).values
+        chroma = (maximum - minimum) / maximum.clamp_min(1e-7)
+        usable = (luminance > 0.12) & (luminance < 0.98) & (maximum < 0.995)
+        if int(usable.sum()) < 64:
+            return 0.0
+
+        neutral_threshold = cls._quantile_1d(chroma[usable], 0.15)
+        neutral = usable & (chroma <= neutral_threshold)
+        if int(neutral.sum()) < 64:
+            return 0.0
+
+        neutral_luminance = luminance[neutral]
+        weights = (0.5 + neutral_luminance) * (1.0 - chroma[neutral].clamp_max(0.5))
+        neutral_color = (sample[neutral] * weights[:, None]).sum(dim=0) / weights.sum()
+        cast = float(
+            (neutral_color.max() - neutral_color.min())
+            / neutral_color.max().clamp_min(1e-7)
+        )
+
+        # Below 3.5% channel separation is treated as normal photographic
+        # variation. At 18% and above, the cast correction receives full weight.
+        confidence = max(0.0, min(1.0, (cast - 0.035) / (0.18 - 0.035)))
+        return confidence * confidence * (3.0 - 2.0 * confidence)
+
+    @classmethod
     def _auto_color_curves(
         cls,
         rgb: torch.Tensor,
@@ -260,6 +296,7 @@ class FameGridAutoColorCorrector:
             high_luminance = cls._quantile_1d(luminance, 1.0 - tail)
             dark = sample[luminance <= low_luminance].mean(dim=0)
             light = sample[luminance >= high_luminance].mean(dim=0)
+            confidence = cls._cast_confidence(sample)
 
             mapped = cls._endpoint_preserving_map(frame, dark, light, correct_contrast)
             mapped_sample = cls._endpoint_preserving_map(
@@ -302,7 +339,7 @@ class FameGridAutoColorCorrector:
             # Extrapolating beyond the technical curve can create new clipping,
             # so 1.0 is the maximum effective blend even though old workflows
             # may contain a larger saved value such as the published 1.10 default.
-            blend = max(0.0, min(1.0, float(strength)))
+            blend = max(0.0, min(1.0, float(strength))) * confidence
             outputs.append((frame + blend * (corrected - frame)).clamp(0.0, 1.0))
 
         return torch.stack(outputs, dim=0)

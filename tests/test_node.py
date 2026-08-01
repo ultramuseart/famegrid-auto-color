@@ -88,7 +88,8 @@ class FameGridAutoColorCorrectorTests(unittest.TestCase):
         self.assertLessEqual(int((output == 1.0).sum()), int((image == 1.0).sum()))
 
     def test_strength_above_one_does_not_extrapolate_technical_curve(self):
-        image = torch.rand(1, 48, 64, 3)
+        ramp = torch.linspace(0.05, 0.95, 48 * 64).reshape(1, 48, 64, 1)
+        image = torch.cat((ramp * 0.55, ramp * 0.75, ramp), dim=-1)
         common = dict(
             normalize_saturation=False,
             brightness=0.0,
@@ -100,6 +101,36 @@ class FameGridAutoColorCorrectorTests(unittest.TestCase):
         at_one, = self.node.correct(image, auto_color_strength=1.0, **common)
         above_one, = self.node.correct(image, auto_color_strength=1.1, **common)
         self.assertTrue(torch.equal(at_one, above_one))
+
+    def test_small_cast_is_inside_the_adaptive_dead_zone(self):
+        ramp = torch.linspace(0.05, 0.95, 48 * 64).reshape(1, 48, 64, 1)
+        image = torch.cat((ramp, ramp * 0.98, ramp * 0.965), dim=-1)
+        output, = self.node.correct(
+            image,
+            normalize_saturation=False,
+            brightness=0.0,
+            shadows=0.0,
+            highlights=0.0,
+            saturation=0.0,
+            vibrance=0.0,
+        )
+        self.assertLess(float((output - image).abs().mean()), 0.001)
+
+    def test_major_cast_still_receives_strong_correction(self):
+        ramp = torch.linspace(0.05, 0.95, 48 * 64).reshape(1, 48, 64, 1)
+        image = torch.cat((ramp * 0.55, ramp * 0.75, ramp), dim=-1)
+        output, = self.node.correct(
+            image,
+            normalize_saturation=False,
+            brightness=0.0,
+            shadows=0.0,
+            highlights=0.0,
+            saturation=0.0,
+            vibrance=0.0,
+        )
+        before_spread = (image.max(dim=-1).values - image.min(dim=-1).values).mean()
+        after_spread = (output.max(dim=-1).values - output.min(dim=-1).values).mean()
+        self.assertLess(float(after_spread), float(before_spread) * 0.65)
 
 
 if __name__ == "__main__":

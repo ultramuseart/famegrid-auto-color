@@ -14,6 +14,7 @@ settings.
 - Automatic color-cast correction from image statistics
 - Full-range-preserving shadow and highlight endpoint curves
 - Likely-neutral midtone correction with false-neutral safeguards
+- Adaptive cast confidence with a dead zone for already-balanced images
 - Automatic contrast and conservative saturation normalization
 - Manual brightness, shadows, highlights, saturation, and vibrance
 - Reduced saturation and vibrance changes on skin hues
@@ -112,14 +113,22 @@ The correction is skipped when the image does not contain enough neutral-color
 evidence. This guard helps preserve intentionally monochromatic or solid-color
 images.
 
-### 4. Normalize saturation conservatively
+### 4. Scale correction by cast confidence
+
+Before applying the technical color curve, the node measures channel separation
+in the image's least-chromatic usable pixels. Small differences are treated as
+normal photographic variation, while larger, consistent casts progressively
+receive more correction. This prevents a healthy warm portrait from being forced
+toward cyan simply because skin or hair was mistaken for a neutral reference.
+
+### 5. Normalize saturation conservatively
 
 Automatic saturation does nothing when average saturation is already within the
 healthy target band. Washed-out and clearly oversaturated images are moved only
 partway toward the band, controlled by `saturation_strength`. Skin-hue pixels
 receive a reduced adjustment when protection is enabled.
 
-### 5. Apply the manual finishing grade
+### 6. Apply the manual finishing grade
 
 Brightness affects the full frame. Shadows and highlights use smooth
 luminance-weighted masks, while saturation changes all colors uniformly.

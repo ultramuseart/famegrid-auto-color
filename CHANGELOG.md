@@ -9,6 +9,7 @@ All notable changes to FameGrid Auto Color are documented here.
 - Capped the effective technical-curve blend at `1.0` to prevent over-strength extrapolation from creating clipping.
 - Updated the FameGrid finishing preset to WB `9`, endpoint analysis `8.0`, auto saturation `0.25`, highlights `-0.20`, saturation `0.05`, and vibrance `0.25`.
 - Added regression coverage for endpoint clipping and over-strength behavior.
+- Added adaptive cast confidence so already-balanced images stay close to the input while major casts still receive full correction.
 
 ## 1.0.0 - 2026-07-31
 
