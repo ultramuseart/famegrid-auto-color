@@ -16,15 +16,15 @@ class FameGridAutoColorCorrectorTests(unittest.TestCase):
     def test_published_defaults(self):
         inputs = self.node.INPUT_TYPES()["required"]
         expected = {
-            "white_balance_power": 8,
+            "white_balance_power": 9,
             "auto_color_strength": 1.1,
-            "contrast_clip_percent": 7.3,
-            "saturation_strength": 0.15,
+            "contrast_clip_percent": 8.0,
+            "saturation_strength": 0.25,
             "brightness": 0.1,
             "shadows": -0.15,
-            "highlights": -0.05,
-            "saturation": 0.0,
-            "vibrance": -0.35,
+            "highlights": -0.2,
+            "saturation": 0.05,
+            "vibrance": 0.25,
         }
         for name, value in expected.items():
             self.assertEqual(inputs[name][1]["default"], value)

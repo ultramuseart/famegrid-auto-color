@@ -30,7 +30,7 @@ class FameGridAutoColorCorrector:
                 "white_balance_power": (
                     "INT",
                     {
-                        "default": 8,
+                        "default": 9,
                         "min": 0,
                         "max": 20,
                         "step": 1,
@@ -53,13 +53,13 @@ class FameGridAutoColorCorrector:
                 "correct_contrast": ("BOOLEAN", {"default": True}),
                 "contrast_clip_percent": (
                     "FLOAT",
-                    {"default": 7.3, "min": 0.0, "max": 10.0, "step": 0.1},
+                    {"default": 8.0, "min": 0.0, "max": 10.0, "step": 0.1},
                 ),
                 "normalize_saturation": ("BOOLEAN", {"default": True}),
                 "saturation_strength": (
                     "FLOAT",
                     {
-                        "default": 0.15,
+                        "default": 0.25,
                         "min": 0.0,
                         "max": 1.0,
                         "step": 0.05,
@@ -83,12 +83,12 @@ class FameGridAutoColorCorrector:
                 ),
                 "highlights": (
                     "FLOAT",
-                    {"default": -0.05, "min": -1.0, "max": 1.0, "step": 0.05},
+                    {"default": -0.2, "min": -1.0, "max": 1.0, "step": 0.05},
                 ),
                 "saturation": (
                     "FLOAT",
                     {
-                        "default": 0.0,
+                        "default": 0.05,
                         "min": -1.0,
                         "max": 1.0,
                         "step": 0.05,
@@ -98,7 +98,7 @@ class FameGridAutoColorCorrector:
                 "vibrance": (
                     "FLOAT",
                     {
-                        "default": -0.35,
+                        "default": 0.25,
                         "min": -1.0,
                         "max": 1.0,
                         "step": 0.05,
@@ -352,18 +352,18 @@ class FameGridAutoColorCorrector:
     def correct(
         self,
         image: torch.Tensor,
-        white_balance_power: int = 8,
+        white_balance_power: int = 9,
         auto_color_strength: float = 1.1,
         correct_contrast: bool = True,
-        contrast_clip_percent: float = 7.3,
+        contrast_clip_percent: float = 8.0,
         normalize_saturation: bool = True,
-        saturation_strength: float = 0.15,
+        saturation_strength: float = 0.25,
         protect_skin: bool = True,
         brightness: float = 0.1,
         shadows: float = -0.15,
-        highlights: float = -0.05,
-        saturation: float = 0.0,
-        vibrance: float = -0.35,
+        highlights: float = -0.2,
+        saturation: float = 0.05,
+        vibrance: float = 0.25,
     ):
         self._validate_image(image)
 
