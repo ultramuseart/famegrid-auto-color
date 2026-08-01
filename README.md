@@ -120,6 +120,9 @@ in the image's least-chromatic usable pixels. Small differences are treated as
 normal photographic variation, while larger, consistent casts progressively
 receive more correction. This prevents a healthy warm portrait from being forced
 toward cyan simply because skin or hair was mistaken for a neutral reference.
+When skin protection is enabled and skin dominates the frame, the node requires
+credible bright non-skin evidence before applying automatic white balance. If no
+such reference exists, it conservatively leaves the global color balance alone.
 
 ### 5. Normalize saturation conservatively
 

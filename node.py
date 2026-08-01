@@ -237,7 +237,7 @@ class FameGridAutoColorCorrector:
         ).clamp(0.0, 1.0)
 
     @classmethod
-    def _cast_confidence(cls, sample: torch.Tensor) -> float:
+    def _cast_confidence(cls, sample: torch.Tensor, protect_skin: bool) -> float:
         """Return 0-1 evidence that the image has a meaningful global cast.
 
         The least-chromatic usable pixels are a safer global reference than an
@@ -254,9 +254,33 @@ class FameGridAutoColorCorrector:
         if int(usable.sum()) < 64:
             return 0.0
 
-        neutral_threshold = cls._quantile_1d(chroma[usable], 0.15)
-        neutral = usable & (chroma <= neutral_threshold)
-        if int(neutral.sum()) < 64:
+        reference_pool = usable
+        if protect_skin:
+            saturation, hue = cls._rgb_saturation_and_hue(sample)
+            skin = (
+                ((hue < 50.0) | (hue > 340.0))
+                & (saturation > 0.08)
+                & (saturation < 0.68)
+                & (maximum > 0.20)
+            )
+            skin_fraction = float(skin[usable].to(torch.float32).mean())
+            if skin_fraction > 0.35:
+                bright_non_skin = usable & (~skin) & (luminance > 0.50)
+                credible_neutral = bright_non_skin & (chroma < 0.12)
+                if int(credible_neutral.sum()) >= 32:
+                    reference_pool = credible_neutral
+                elif int(bright_non_skin.sum()) >= max(128, int(usable.sum()) // 50):
+                    reference_pool = bright_non_skin
+                else:
+                    # Complexion is not a neutral reference. Without credible
+                    # non-skin evidence, conservatively leave white balance alone.
+                    return 0.0
+
+        neutral_threshold = cls._quantile_1d(chroma[reference_pool], 0.15)
+        neutral = reference_pool & (chroma <= neutral_threshold)
+        if int(reference_pool.sum()) <= 64:
+            neutral = reference_pool
+        if int(neutral.sum()) < 32:
             return 0.0
 
         neutral_luminance = luminance[neutral]
@@ -279,6 +303,7 @@ class FameGridAutoColorCorrector:
         clip_percent: float,
         correct_contrast: bool,
         strength: float,
+        protect_skin: bool,
     ) -> torch.Tensor:
         """Build full-range-preserving endpoint and neutral curves per image."""
         outputs = []
@@ -296,7 +321,7 @@ class FameGridAutoColorCorrector:
             high_luminance = cls._quantile_1d(luminance, 1.0 - tail)
             dark = sample[luminance <= low_luminance].mean(dim=0)
             light = sample[luminance >= high_luminance].mean(dim=0)
-            confidence = cls._cast_confidence(sample)
+            confidence = cls._cast_confidence(sample, protect_skin)
 
             mapped = cls._endpoint_preserving_map(frame, dark, light, correct_contrast)
             mapped_sample = cls._endpoint_preserving_map(
@@ -414,6 +439,7 @@ class FameGridAutoColorCorrector:
                 contrast_clip_percent,
                 correct_contrast,
                 auto_color_strength,
+                protect_skin,
             )
             contrast_applied = correct_contrast
 

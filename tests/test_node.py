@@ -132,6 +132,22 @@ class FameGridAutoColorCorrectorTests(unittest.TestCase):
         after_spread = (output.max(dim=-1).values - output.min(dim=-1).values).mean()
         self.assertLess(float(after_spread), float(before_spread) * 0.65)
 
+    def test_skin_dominant_scene_is_not_used_as_a_neutral_reference(self):
+        exposure = torch.linspace(0.65, 1.0, 48 * 64).reshape(1, 48, 64, 1)
+        complexion = torch.tensor([0.82, 0.58, 0.42]).reshape(1, 1, 1, 3)
+        image = exposure * complexion
+        output, = self.node.correct(
+            image,
+            normalize_saturation=False,
+            brightness=0.0,
+            shadows=0.0,
+            highlights=0.0,
+            saturation=0.0,
+            vibrance=0.0,
+            protect_skin=True,
+        )
+        self.assertTrue(torch.equal(output, image))
+
 
 if __name__ == "__main__":
     unittest.main()
